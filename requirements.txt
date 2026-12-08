@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+websockets
+httpx
+anthropic>=2.5
+numpy
+scikit-learn

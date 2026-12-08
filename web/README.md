@@ -48,7 +48,7 @@ Types are in `src/lib/types.ts`.
 | GET | `/api/wards` | | `Ward[]` |
 | GET | `/api/alerts` | `?wardId=` optional | `Alert[]` (newest first, `simulated: true`) |
 | GET | `/api/tasks` | `?assignee=` optional | `TransferTask[]` |
-| POST | `/api/vision/count` | multipart: `wardId`, `photo` (JPEG ≤1280 px) | `VisionResult` (Claude Haiku) |
+| POST | `/api/vision/count` | multipart: `wardId`, `photo` (JPEG ≤1280 px) | `VisionResult` (AI vision) |
 | POST | `/api/counts` | `CountInput` JSON | updated `Ward` |
 | POST | `/api/tasks/{id}/events` | `TaskEventInput` JSON (`pickup` / `deliver`) | updated `TransferTask` |
 | WS | `/ws` | | `{type:"task.updated",task}`, `{type:"ward.updated",ward}`, `{type:"alert.created",alert}` |

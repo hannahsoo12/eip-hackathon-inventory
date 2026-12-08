@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediMove · Supervisor</title>
+  <link rel="stylesheet" href="/static/styles.css?v=24">
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div>
+      <h1>MediMove</h1>
+      <div class="sub">Move hospital supplies before they run out or expire · IV drip sets</div>
+    </div>
+    <div class="row">
+      <span class="chip ai" id="aiChip">AI</span>
+      <span class="chip" id="liveChip">Connecting</span>
+      <a class="btn" href="/phone" target="_blank" rel="noopener">Open phone view</a>
+      <div><div class="clock" id="clock">--</div><div class="small muted" id="delivery"></div></div>
+    </div>
+  </header>
+
+  <section class="panel scorecard" id="scores" aria-label="AI forecast score"><span class="muted">Loading the model test…</span></section>
+
+  <div class="panel next" id="next" aria-live="polite"></div>
+  <section class="panel" id="hero"></section>
+
+  <div class="live-section">
+    <div class="live-head">
+      <div class="live-title">
+        <span class="live-dot" aria-hidden="true"></span>
+        <h2>WARDS RIGHT NOW · LIVE</h2>
+        <span class="muted small" id="mapUpdated"></span>
+      </div>
+      <div class="live-legend">
+        <span><i class="ok"></i>OK</span>
+        <span><i class="exp"></i>Expiring soon</span>
+        <span><i class="short"></i>Short</span>
+      </div>
+    </div>
+    <div class="wards-wrap" id="wardsWrap">
+      <section class="grid live-grid" id="wards"></section>
+    </div>
+    <div class="transfer-lane" id="transferLane">
+      <svg class="wards-route" id="wardsRoute" preserveAspectRatio="none" pointer-events="none">
+        <defs>
+          <filter id="routeGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+      </svg>
+    </div>
+  </div>
+
+  <h2 class="sr-only">Movement ledger</h2>
+
+  <h2 id="ledgerTitle">Movement ledger · stock reconciliation</h2>
+  <section class="ledger" id="ledger"></section>
+
+  <h2>SMS alerts to staff · simulated, nothing is sent</h2>
+  <div class="panel"><ul class="inbox" id="sms"></ul></div>
+
+  <h2>QR scan history · 5G + MEC path is real, QR data is simulated</h2>
+  <section class="grid qr-grid" id="qrScans"></section>
+
+  <h2>ESG scorecard · tonight · simulated data</h2>
+  <section class="esg" id="impact"></section>
+  <div class="assume" title="No carbon saving is shown: there is no verified emission factor.">
+    <span>Placeholders for Environmental value and weight:</span>
+    <label>RM <input id="unitCost" type="number" min="0" step="0.1" aria-label="Cost per set in RM"> per set</label>
+    <span>·</span>
+    <label><input id="unitWeight" type="number" min="0" step="1" aria-label="Weight per set in grams"> g per set</label>
+  </div>
+
+  <section class="split">
+    <div>
+      <h2>Movement and decision log · newest first</h2>
+      <div class="panel"><ul class="log" id="log" tabindex="0" aria-label="Movement and decision log"></ul></div>
+    </div>
+    <div>
+      <h2>Demo controls</h2>
+      <div class="panel">
+        <div class="row">
+          <button data-demo="reset">Restart story</button>
+          <button data-demo="advance">Skip 5 minutes</button>
+          <button data-demo="delay" id="late" disabled>Delay more than 15 minutes</button>
+          <button id="busy">Make Ward C busy</button>
+          <button id="aBusy">Make Ward A busy</button>
+          <button data-demo="planned" id="planned">Planned bulk transfer</button>
+          <button id="method">Use simple rule instead</button>
+        </div>
+        <p class="small muted" style="margin-top:12px">After the pick-up scan, press Delay more than 15 minutes to show the delay alert and SMS.
+          Make Ward C busy before approving to show the system refusing it as a donor.
+          Make Ward A busy to simulate a surge on a general ward — its forecast jumps and a shortage can appear.
+          Planned bulk transfer sends 20 sets from Ward A to theatre without counting them as demand.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/common.js?v=2"></script>
+<script src="/static/dashboard.js?v=24"></script>
+</body>
+</html>

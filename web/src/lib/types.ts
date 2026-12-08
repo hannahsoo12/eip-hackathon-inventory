@@ -56,7 +56,7 @@ export interface TransferTask {
 export interface VisionResult {
   count: number;
   confidence: number; // 0..1
-  model: string; // "claude-haiku-..." or "mock"
+  model: string; // AI model id or "mock"
   note?: string;
 }
 

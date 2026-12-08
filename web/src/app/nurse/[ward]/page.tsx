@@ -147,7 +147,7 @@ export default function NurseCount() {
                   <div className="big-num">{ai.count}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  {isMock ? <SimTag>Simulated AI (mock)</SimTag> : <span className="pill pill-neutral">Claude Haiku</span>}
+                  {isMock ? <SimTag>Simulated AI (mock)</SimTag> : <span className="pill pill-neutral">AI Vision</span>}
                   <div className="muted" style={{ marginTop: 6 }}>{Math.round(ai.confidence * 100)}% sure</div>
                 </div>
               </div>

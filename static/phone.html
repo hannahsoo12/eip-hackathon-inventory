@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediMove · Phone</title>
+  <link rel="stylesheet" href="/static/styles.css?v=14">
+</head>
+<body>
+<main class="wrap phone">
+  <header>
+    <div><h1>MediMove</h1><div class="sub small">Ward phone · <span id="clock">--</span></div></div>
+    <span class="chip" id="liveChip">Connecting</span>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabNurse" aria-selected="true">Nurse</button>
+    <button role="tab" id="tabRunner" aria-selected="false">Runner</button>
+    <button role="tab" id="tabSms" aria-selected="false">SMS</button>
+  </div>
+
+  <button class="banner" id="banner" hidden aria-live="polite"></button>
+
+  <section class="panel" id="messages" hidden>
+    <b>Messages</b>
+    <p class="small muted">Simulated SMS. Nothing is sent to a phone network.</p>
+    <ul class="inbox" id="sms"></ul>
+  </section>
+
+  <section class="panel" id="nurse">
+    <b>Count the shelf</b>
+    <label for="ward">Ward</label>
+    <select id="ward"></select>
+
+    <div class="qr-scan-area" id="qrScanArea">
+      <button class="primary full qr-btn" id="scanShelf">📷 Scan shelf</button>
+      <div class="small muted" id="scanNote" style="margin-top:8px">AI scans QR codes and counts automatically. Point camera at row label, then boxes.</div>
+    </div>
+
+    <div id="scanResult" hidden>
+      <div class="qr-result-box">
+        <div class="qr-result-row"><span class="muted small">Location</span><b id="resLocation">—</b></div>
+        <div class="qr-result-row"><span class="muted small">Item</span><b id="resItem">—</b></div>
+        <div class="qr-result-row"><span class="muted small">Count</span><b id="resCount">—</b></div>
+        <div class="qr-result-row"><span class="muted small">Par level</span><b id="resPar">—</b></div>
+        <div class="qr-result-row"><span class="muted small">Expiring soon</span><b id="resExpiring">—</b></div>
+      </div>
+    </div>
+
+    <div id="latencyBar" class="latency-bar" hidden>
+      <span class="chip net" id="netChip">📶 5G</span>
+      <span class="chip" id="mecChip">MEC: —ms</span>
+      <span class="chip" id="totalChip">⚡ Total: —ms</span>
+    </div>
+
+    <label for="qty">Number of sets on the shelf</label>
+    <input id="qty" type="number" inputmode="numeric" min="0" placeholder="Scan to fill">
+    <div class="small muted" id="qtyHint" style="margin-top:6px">Tap Scan shelf, or type the count if you need to recount manually.</div>
+    <button class="primary full" id="send">Confirm count</button>
+    <button class="full" id="clearScan" hidden>Scan again</button>
+    <div id="mismatch" hidden>
+      <div class="no-box" id="mismatchText"></div>
+      <button class="full" id="accept">I recounted: update the record</button>
+    </div>
+  </section>
+
+  <section class="panel" id="runner" hidden>
+    <div id="job"></div>
+    <label class="switch"><input type="checkbox" id="offline"> Simulate lift (no signal)</label>
+    <div class="small muted" id="queueNote" style="margin-top:8px"></div>
+    <div class="small muted" id="rtt" style="margin-top:8px"></div>
+  </section>
+  <p class="small muted" style="margin-top:14px">QR scan data is simulated. The 5G + MEC path to the server is real —
+    turn Wi-Fi off on this phone to show it.</p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/common.js?v=2"></script>
+<script src="/static/phone.js?v=8"></script>
+</body>
+</html>
