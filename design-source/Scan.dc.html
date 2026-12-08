@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan QR</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0B6E75;text-decoration:none}a:hover{color:#08545a}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0B1215; color: #fff; display: flex; flex-direction: column">
+<div style="flex: 1; display: flex; flex-direction: column; padding: 20px; gap: 16px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #1E293B; color: #fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+<div role="tablist" aria-label="Scan mode" style="display: flex; background: #1E293B; border-radius: 12px; padding: 4px">
+<a href="Scan.dc.html" role="tab" aria-selected="true" style="padding: 10px 16px; border-radius: 9px; background: #fff; color: #0F172A; font-size: 14px; font-weight: 600">QR</a>
+<a href="Vision.dc.html" role="tab" aria-selected="false" style="padding: 10px 16px; border-radius: 9px; color: #E2E8F0; font-size: 14px; font-weight: 500">AI count</a>
+</div>
+<button type="button" aria-label="Torch" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: #1E293B; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></button>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; gap: 8px">
+<li style="flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #12343A; font-size: 13px"><span style="width: 22px; height: 22px; border-radius: 999px; background: #34D399; color: #052E1C; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">✓</span><span>Zone: <strong>Ward 3A</strong></span></li>
+<li aria-current="step" style="flex: 1; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #1E293B; border: 1px solid #5EEAD4; font-size: 13px"><span style="width: 22px; height: 22px; border-radius: 999px; background: #5EEAD4; color: #0B1215; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">2</span><span>Scan item</span></li>
+</ol>
+<div style="flex: 1; position: relative; border-radius: 20px; background: #1A2328; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 320px">
+<div aria-hidden="true" style="width: 220px; height: 220px; position: relative">
+<div style="position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-left: 4px solid #5EEAD4; border-top: 4px solid #5EEAD4; border-radius: 12px 0 0 0"></div>
+<div style="position: absolute; right: 0; top: 0; width: 40px; height: 40px; border-right: 4px solid #5EEAD4; border-top: 4px solid #5EEAD4; border-radius: 0 12px 0 0"></div>
+<div style="position: absolute; left: 0; bottom: 0; width: 40px; height: 40px; border-left: 4px solid #5EEAD4; border-bottom: 4px solid #5EEAD4; border-radius: 0 0 0 12px"></div>
+<div style="position: absolute; right: 0; bottom: 0; width: 40px; height: 40px; border-right: 4px solid #5EEAD4; border-bottom: 4px solid #5EEAD4; border-radius: 0 0 12px 0"></div>
+<div style="position: absolute; left: 16px; right: 16px; top: 108px; height: 2px; background: #5EEAD4"></div>
+</div>
+<p style="position: absolute; bottom: 16px; left: 0; right: 0; margin: 0; text-align: center; font-size: 14px; color: #CBD5E1">Point at the QR on the box or shelf</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #fff; color: #0F172A; border-radius: 16px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 10px; height: 10px; border-radius: 999px; background: #15803D"></span>
+<span style="flex: 1; font-size: 13px; color: #475569">Last scan · saved on phone (offline)</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">IV giving set · batch IV-2611</span><span style="font-size: 13px; color: #475569">Exp 14 Mar 2027 · added to Ward 3A</span></div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="font-size: 14px; color: #475569; flex: 1">Quantity</span>
+<button type="button" aria-label="Decrease" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; font-size: 20px; color: #0F172A">−</button>
+<span style="font-size: 18px; font-weight: 700; width: 32px; text-align: center">1</span>
+<button type="button" aria-label="Increase" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; font-size: 20px; color: #0F172A">+</button>
+</div>
+<a href="Item.dc.html" style="display: flex; justify-content: center; padding: 14px; border-radius: 12px; background: #0B6E75; color: #fff; font-size: 15px; font-weight: 600">Confirm and scan next</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
