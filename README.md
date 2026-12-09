@@ -24,13 +24,21 @@ python -m unittest -v
 
 ## Three-minute demo
 
-1. **Dashboard:** the AI forecast says Ward B could run out around 6 AM (a simple rule says 4 AM); Ward C has 32 sets likely to expire.
+1. **Dashboard:** Ward B is slightly short (2 sets, could run out 6:43 AM); Ward C has 32 sets likely to expire.
+   Press **Start drip feed**. About 10 seconds later Ward B is 11 sets short, could run out around 6 AM
+   (a simple rule says 4 AM) and is flagged as busier than usual. Approval waits until the feed finishes.
 2. **Approve** the run.
 3. **Phone, Runner tab:** scan out at Ward C.
 4. Tick **Simulate lift**, tap **Pass the Level 3 lift**, then **Scan in at Ward B**. Both wait on the phone.
 5. Show the dashboard still reads "Last seen: Ward C".
 6. Untick the box. Both scans sync and the impact tiles update.
 7. **Restart story**, then **Make Ward C busy** to show the system refusing it as a donor.
+
+**Drip sensor feed (simulated):** scripted "new set opened" events for Ward B (4, 4, 5 sets an hour before
+the demo, then 6, 7, 8) replace typed-in usage figures. No device or DripOMeter software is connected.
+The story clock does not move while the feed plays. Events never change shelf stock; counts and scans do.
+`POST /api/drip-events` takes one complete hour as `{"ward": "B", "hour": 1, "events": [{"event_id",
+"device", "new_set", "volume_ml"}]}`.
 
 **Low-stock SMS (simulated):** when a ward first runs low, the duty nurse and night supervisor get a
 message, shown on the dashboard and the phone's SMS tab. Nothing is sent and no phone numbers are used.
@@ -58,6 +66,7 @@ recommendation changes; press *Restart story* before the main demo. The schedule
 | Live updates, offline scan queue, audit log | Real |
 | QR scanning | Simulated: Row QR + Box QR data is pre-generated on the phone. The 5G + MEC path to the server is real, with measured latency shown on screen |
 | SMS alerts | Simulated on screen. No SMS service is connected |
+| Drip sensor feed | Simulated, scripted events. No sensor is connected |
 | Photo counting and AI-written explanations | Claude or another model (below). Explanation seen working live with Claude. Photo counting not yet tested live |
 | QR shelf scan (hybrid Row QR + Box QR) | Simulated QR data, real 5G + MEC round-trip. Latency measured and shown on phone + dashboard |
 | 5G | Only when a phone with Wi-Fi off reaches a deployed server |
@@ -87,7 +96,7 @@ not how accurate it would be in a real hospital. Re-measure with:
 python -m app.forecast
 ```
 
-The dashboard button **Use simple rule instead** shows the same night without the model.
+Each busy ward's card also shows the **Simple rule** run-out time, for comparison with the model.
 The server takes about 10 seconds to start while it trains.
 
 ## Connect Claude (temporary)

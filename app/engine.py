@@ -232,8 +232,8 @@ def expected_stock(opening_stock, counted_at, now, delivered_in, issued_out, rat
     counted_at      – minute the count was done
     now             – current story minute
     delivered_in    – sum of qty from completed transfers where dst == ward
-    issued_out      – sum of qty from completed transfers where src == ward
-                      (includes planned bulk transfers)
+    issued_out      – sum of qty scanned out of the ward, delivered or still in
+                      transit (includes planned bulk transfers)
     rate_per_hour   – the ward's usage rate (sets consumed per hour)
     Returns a float; round for display.
     """
@@ -305,8 +305,9 @@ def reconcile_ward(ward_id, ward, now, tasks):
     counted = stock_of(ward)
     delivered_in = sum(t["qty"] for t in tasks
                        if t.get("dst") == ward_id and t.get("status") == "delivered")
+    # Sets leave the shelf at the pick-up scan, so a run in transit has already left.
     issued_out = sum(t["qty"] for t in tasks
-                     if t.get("src") == ward_id and t.get("status") == "delivered")
+                     if t.get("src") == ward_id and t.get("status") in ("in_transit", "delivered"))
     # Planned bulk transfers also remove stock (they are not tasks).
     planned_out = ward.get("_planned_out", 0)
 

@@ -3,7 +3,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 
-from . import engine, forecast
+from . import dripfeed, engine, forecast
 
 # Hourly usage seen at this time on earlier nights (made up for the demo).
 HISTORY = {
@@ -12,13 +12,14 @@ HISTORY = {
     "C": [0.1, 0.08, 0.07, 0.09, 0.08, 0.1, 0.06, 0.09],
 }
 # Sets used in each of the last three hours, oldest first (made up for the demo).
-RECENT = {"A": (3, 3, 3), "B": (6, 7, 8), "C": (0, 0, 0)}
+# Ward B is not listed: its figures are counted from the simulated drip feed.
+RECENT = {"A": (3, 3, 3), "C": (0, 0, 0)}
 RECENT_C_BUSY = (12, 13, 14)
 RECENT_A_BUSY = (9, 10, 12)
 PLANNED_WARD, PLANNED_QTY, PLANNED_TO = "A", 20, "Operating Theatre"   # a scheduled bulk issue
 WARDS = [  # id, name, place, usage per hour, safety stock
     ("A", "Ward A", "Level 2 · General", 3.0, 10),
-    ("B", "Ward B", "Level 4 · Acute", 8.0, 10),
+    ("B", "Ward B", "Level 4 · Acute", float(dripfeed.HISTORY[-1]), 10),
     ("C", "Ward C", "Level 3 · Day care", 2 / 24, 16),
     ("store", "Central Store", "Level 1", 0.0, 0),
 ]
@@ -40,6 +41,7 @@ class Store:
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
+        self.feed_run = 0          # changes on reset, so an old playback stops
         self.reset()
 
     @contextmanager
@@ -49,7 +51,9 @@ class Store:
 
     def reset(self):
         with self.tx() as db:
-            for table in ("wards", "batches", "tasks", "events", "meta", "sms", "low_wards", "qr_scans"):
+            self.feed_run += 1
+            for table in ("wards", "batches", "tasks", "events", "meta", "sms", "low_wards", "qr_scans",
+                          "drip_events"):
                 db.execute(f"DROP TABLE IF EXISTS {table}")
             db.execute("CREATE TABLE wards(id TEXT PRIMARY KEY, name TEXT, place TEXT, rate_per_hour REAL,"
                        " safety_stock INT, counted_at INT, pending_count INT)")
@@ -66,9 +70,13 @@ class Store:
                        " item_id TEXT, item_name TEXT, count INT, par_level INT,"
                        " below_par INT, batch_count INT, expiring_soon INT,"
                        " latency_ms INT, network TEXT, mec_node TEXT, minute INT)")
+            db.execute("CREATE TABLE drip_events(event_id TEXT PRIMARY KEY, hour INT, device TEXT,"
+                       " new_set INT, volume_ml INT)")
+            for hour in (-2, -1, 0):
+                self._save_drip(hour, dripfeed.batch(hour))
             db.executemany("INSERT INTO wards VALUES(?,?,?,?,?,0,NULL)", WARDS)
             db.executemany("INSERT INTO batches(ward,qty,expires_in_days) VALUES(?,?,?)", BATCHES)
-            db.execute("INSERT INTO meta VALUES('now',0),('c_busy',0),('a_busy',0),('ai_forecast',1),('warning_min',0),('planned_out',0)")
+            db.execute("INSERT INTO meta VALUES('now',0),('c_busy',0),('a_busy',0),('ai_forecast',1),('warning_min',0),('planned_out',0),('feed_running',0)")
             # Store opening stock per ward so the ledger can compute expected stock
             # correctly even after deliveries change the batch quantities.
             for wid, *_ in WARDS:
@@ -97,8 +105,11 @@ class Store:
                 ward["batches"] = [dict(b) for b in self.db.execute(
                     "SELECT * FROM batches WHERE ward=? AND qty>0 ORDER BY expires_in_days", (row["id"],))]
                 # Hourly forecasting only suits busy shelves; slow stock keeps its daily rate.
-                if ward["id"] in RECENT and ward["rate_per_hour"] >= 1 and self._meta("ai_forecast"):
-                    if ward["id"] == "C" and self._meta("c_busy"):
+                fed = ward["id"] == dripfeed.WARD
+                if (fed or ward["id"] in RECENT) and ward["rate_per_hour"] >= 1 and self._meta("ai_forecast"):
+                    if fed:
+                        recent = self._drip_recent()
+                    elif ward["id"] == "C" and self._meta("c_busy"):
                         recent = RECENT_C_BUSY
                     elif ward["id"] == "A" and self._meta("a_busy"):
                         recent = RECENT_A_BUSY
@@ -165,6 +176,7 @@ class Store:
             qr_scans = self.qr_scans_recent()
             return {
                 "sms": sms,
+                "drip_feed": self._drip_view(),
                 "qr_scans": qr_scans,
                 "esg": self._esg(cards, rec),
                 "ledger": self._reconcile(wards, now),
@@ -186,6 +198,68 @@ class Store:
                     "short_now": sum(c["shortfall"] for c in clinical),
                 },
             }
+
+    # ---- simulated drip sensor feed ---------------------------------------
+    def _save_drip(self, hour, events):
+        """Store events, ignoring any already received. Returns how many were new."""
+        return sum(self.db.execute(
+            "INSERT OR IGNORE INTO drip_events VALUES(?,?,?,?,?)",
+            (e["event_id"], hour, e["device"], int(e["new_set"]), e["volume_ml"])).rowcount for e in events)
+
+    def _drip_hour(self):
+        return self.db.execute("SELECT MAX(hour) FROM drip_events").fetchone()[0]
+
+    def _drip_recent(self):
+        """New sets opened in each of the last three hours, oldest first."""
+        latest = self._drip_hour()
+        return tuple(self.db.execute("SELECT COALESCE(SUM(new_set),0) FROM drip_events WHERE hour=?",
+                                     (hour,)).fetchone()[0] for hour in range(latest - 2, latest + 1))
+
+    def _drip_view(self):
+        rows = self.db.execute("SELECT device, new_set FROM drip_events WHERE hour>0"
+                               " ORDER BY rowid DESC LIMIT 5")
+        state = "running" if self._meta("feed_running") else "done" if self._drip_hour() > 0 else "ready"
+        return {"ward": dripfeed.WARD, "state": state, "recent": list(self._drip_recent()),
+                "received": self.db.execute("SELECT COUNT(*) FROM drip_events WHERE hour>0").fetchone()[0],
+                "latest": [dict(r) for r in rows]}
+
+    def drip_events(self, hour, events):
+        """Take one complete hour of sensor events. Safe to resend. Shelf stock is not changed."""
+        with self.tx() as db:
+            known = {r[0] for r in db.execute("SELECT event_id FROM drip_events")}
+            if all(e["event_id"] in known for e in events):
+                return 0
+            if self.active_task():
+                raise Conflict("Finish the current run first.")
+            if hour != self._drip_hour() + 1:
+                raise Conflict(f"Send hour {self._drip_hour() + 1} next, as one complete batch.")
+            applied = self._save_drip(hour, events)
+            used = self._drip_recent()[-1]
+            db.execute("UPDATE wards SET rate_per_hour=? WHERE id=?", (float(used), dripfeed.WARD))
+            self._log("Sensor", f"Simulated drip feed: Ward {dripfeed.WARD} opened {used} new sets "
+                                "in the latest hour.")
+            self._alert_low_stock()
+            return applied
+
+    def start_feed(self):
+        """Begin the scripted playback. Returns a run number for play_feed_hour."""
+        with self.tx():
+            if self.active_task():
+                raise Conflict("Finish the current run first.")
+            if self._meta("feed_running") or self._drip_hour() > 0:
+                raise Conflict("The drip feed has already played. Restart the story to repeat it.")
+            self._set_meta("feed_running", 1)
+            return self.feed_run
+
+    def play_feed_hour(self, run, hour):
+        """Play one scripted hour. False if the story was restarted since the feed began."""
+        with self.tx():
+            if run != self.feed_run or not self._meta("feed_running"):
+                return False
+            self.drip_events(hour, dripfeed.batch(hour))
+            if hour == len(dripfeed.LIVE):
+                self._set_meta("feed_running", 0)
+            return True
 
     # ---- self-balancing movement ledger -----------------------------------
     def _reconcile(self, wards, now):
@@ -357,6 +431,8 @@ class Store:
         with self.tx() as db:
             if self.active_task():
                 raise Conflict("A run is already open.")
+            if self._meta("feed_running"):
+                raise Conflict("Wait for the drip feed to finish.")
             wards = self.wards()
             rec = engine.recommend(wards)
             if not rec or rec["id"] != rec_id:
