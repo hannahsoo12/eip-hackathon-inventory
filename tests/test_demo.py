@@ -312,7 +312,7 @@ class LedgerTest(unittest.TestCase):
         l = self.ledger()
         c = next(x for x in l["wards"] if x["ward_id"] == "C")  # C is the donor
         self.assertEqual(c["in_transit"], 32)
-        self.assertIn(c["kind"], ("in_transit", "surplus"))
+        self.assertEqual((c["kind"], c["expected"], c["delta"], c["ok"]), ("in_transit", 88, 0, True))
 
     def test_ledger_balances_after_delivery(self):
         """After a full run completes, the ledger should show no open transfer gap."""
