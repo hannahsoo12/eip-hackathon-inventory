@@ -16,7 +16,8 @@ function nextStep() {
 
 function recommendationHtml(r) {
   const verb = r.kind === "replenish" ? "Replenish" : "Rescue run";
-  const ai = aiText[r.id];
+  const ai = aiText[aiKey(r)];
+  const waiting = state.drip_feed.state === "running";
   return `<div class="hero">
     <div>
       <div class="row"><span class="chip warn">${verb} recommended</span>
@@ -24,7 +25,7 @@ function recommendationHtml(r) {
       <div class="headline">Move ${r.qty} sets from ${esc(name(r.from))} to ${esc(name(r.to))}</div>
       <p class="muted">${esc(ai?.text ?? r.explanation)}</p>
       <div class="row" style="margin-top:18px">
-        <button class="primary" id="approve">Approve run</button>
+        <button class="primary" id="approve" ${waiting ? "disabled" : ""}>${waiting ? "Waiting for drip feed…" : "Approve run"}</button>
         <span class="small muted">A person decides. The approval is logged.</span>
       </div>
     </div>
@@ -33,6 +34,19 @@ function recommendationHtml(r) {
         <div><b>${esc(c.label)}</b><div class="small muted">${esc(c.detail)}</div></div></li>`).join("")}</ul>
       ${r.rejected.map((x) => `<div class="no-box">Ruled out: ${esc(x.reason)}</div>`).join("")}
     </div></div>`;
+}
+
+// The explanation quotes times, so it is redone when they change, not only when the move does.
+const aiKey = (r) => `${r.id}|${r.explanation}`;
+
+function renderFeed() {
+  const f = state.drip_feed;
+  const status = { ready: "Not started. Showing the three hours before the demo.",
+    running: "Receiving simulated events…", done: "Feed complete." }[f.state];
+  $("feed").innerHTML = `<p><b>New sets opened, last 3 hours: ${f.recent.join(", ")}</b></p>
+    <p class="small muted">${status} ${f.received} new events. No device is connected.</p>
+    ${f.latest.length ? `<p class="small muted">Latest: ${f.latest.map((e) => esc(e.device)).join(" · ")}</p>` : ""}`;
+  $("feedStart").disabled = f.state !== "ready" || Boolean(state.task && state.task.state !== "delivered");
 }
 
 function taskHtml(t) {
@@ -728,7 +742,7 @@ function snapshotLiveStocks() {
 }
 
 function wardsSignature(wards) {
-  return wards.map(w => `${w.id}:${w.stock}:${w.status}:${w.counted_at}`).join("|");
+  return wards.map(w => `${w.id}:${w.stock}:${w.status}:${w.counted_at}:${w.shortfall}:${w.rate_per_hour}:${w.empties_clock}`).join("|");
 }
 let wardsKey = "";
 
@@ -736,7 +750,6 @@ function render() {
   $("clock").textContent = state.clock;
   $("delivery").textContent = `Next delivery ${state.delivery_clock}`;
   $("aiChip").textContent = state.ai.explain || state.ai.vision ? `${state.ai.name} configured` : "AI model not connected";
-  $("method").textContent = state.ai_forecast ? "Use simple rule instead" : "Use AI forecast";
   $("mapUpdated").textContent = `· updated ${state.clock}`;
 
   // Only rebuild ward cards when their data actually changes.
@@ -763,6 +776,8 @@ function render() {
     if ($("approve")) $("approve").onclick = () => act("/api/approve", { rec_id: r.id });
   }
 
+  renderFeed();
+
   $("sms").innerHTML = smsHtml(state.sms);
 
   renderQrScans();
@@ -787,9 +802,10 @@ function render() {
   $("planned").disabled = Boolean(open) || state.wards.some((w) => w.planned_out);
   $("late").disabled = t?.state !== "in_transit";   // only a run on its way can be delayed
 
-  if (r && state.ai.explain && !aiText[r.id]) {
-    aiText[r.id] = { text: r.explanation, source: "template" };
-    api("/api/explain", {}).then((x) => { aiText[r.id] = x; render(); }).catch(() => {});
+  if (r && state.ai.explain && state.drip_feed.state !== "running" && !aiText[aiKey(r)]) {
+    const key = aiKey(r);
+    aiText[key] = { text: r.explanation, source: "template" };
+    api("/api/explain", {}).then((x) => { aiText[key] = x; render(); }).catch(() => {});
   }
 }
 
@@ -883,11 +899,6 @@ document.querySelectorAll("[data-demo]").forEach((b) => (b.onclick = () => {
 }));
 $("busy").onclick = () => act("/api/demo", { action: state.c_busy ? "c_normal" : "c_busy" });
 if ($("aBusy")) $("aBusy").onclick = () => act("/api/demo", { action: state.a_busy ? "a_normal" : "a_busy" });
-
-$("method").onclick = () => {
-  aiText = {};
-  act("/api/demo", { action: state.ai_forecast ? "forecast_rule" : "forecast_ai" });
-};
 
 // Plain-language version: two percentage scores, everything technical behind "More detail".
 function scoresHtml(m) {

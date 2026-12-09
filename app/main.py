@@ -11,16 +11,18 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import ai, engine, forecast
+from . import ai, dripfeed, engine, forecast
 from .store import Conflict, Store
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 
 app = FastAPI(title="MediMove")
-store = Store(os.getenv("DB_PATH", str(ROOT / "demo.db")))   # restarts from the story's start
+# In memory by default, so two running servers never overwrite each other's data.
+store = Store(os.getenv("DB_PATH", ":memory:"))   # restarts from the story's start
 clients: set[WebSocket] = set()
 explanations: dict[str, str] = {}
+feed_tasks: set[asyncio.Task] = set()   # kept so a running playback is not discarded
 forecast.evaluate()          # train and score the model once, before the first visitor
 
 
@@ -83,8 +85,22 @@ class QrScan(BaseModel):
     simulation: bool = True
 
 
+class DripEvent(BaseModel):
+    event_id: str = Field(min_length=4, max_length=64)
+    device: str = Field(max_length=64)
+    new_set: bool
+    volume_ml: int = Field(0, ge=0, le=5000)
+
+
+class DripBatch(BaseModel):
+    """One complete hour from one ward. No patient details."""
+    ward: Literal["B"]
+    hour: int = Field(ge=1, le=12)
+    events: list[DripEvent] = Field(min_length=1, max_length=100)
+
+
 class Controls(BaseModel):
-    action: Literal["reset", "advance", "delay", "planned", "c_busy", "c_normal", "a_busy", "a_normal", "forecast_ai", "forecast_rule"]
+    action: Literal["reset", "advance", "delay", "planned", "c_busy", "c_normal", "a_busy", "a_normal", "forecast_ai", "forecast_rule", "drip_start"]
 
 
 @app.get("/")
@@ -201,10 +217,30 @@ async def qr_scan(body: QrScan):
     return result
 
 
+@app.post("/api/drip-events", dependencies=[Depends(require_key)])
+async def drip_events(body: DripBatch):
+    """Drip sensor data. The only sender today is the simulator."""
+    applied = store.drip_events(body.hour, [e.model_dump() for e in body.events])
+    await broadcast()
+    return {"ok": True, "applied": applied}
+
+
+async def play_feed(run):
+    for hour in range(1, len(dripfeed.LIVE) + 1):
+        await asyncio.sleep(dripfeed.SECONDS_PER_HOUR)
+        if not store.play_feed_hour(run, hour):
+            return
+        await broadcast()
+
+
 @app.post("/api/demo", dependencies=[Depends(require_key)])
 async def demo(body: Controls):
     if body.action == "reset":
         store.reset()
+    elif body.action == "drip_start":
+        task = asyncio.create_task(play_feed(store.start_feed()))
+        feed_tasks.add(task)
+        task.add_done_callback(feed_tasks.discard)
     elif body.action == "advance":
         store.advance(5)
     elif body.action == "planned":

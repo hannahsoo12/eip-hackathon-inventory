@@ -1,7 +1,7 @@
 """Run with:  python -m unittest -v"""
 import unittest
 
-from app import ai, engine, forecast
+from app import ai, dripfeed, engine, forecast
 from app.store import Conflict, Store
 
 
@@ -9,9 +9,17 @@ def ward(store, ward_id):
     return next(w for w in store.snapshot()["wards"] if w["id"] == ward_id)
 
 
+def play_feed(store):
+    """Play the whole simulated drip feed at once."""
+    run = store.start_feed()
+    for hour in (1, 2, 3):
+        store.play_feed_hour(run, hour)
+
+
 class StoryTest(unittest.TestCase):
     def setUp(self):
         self.s = Store()
+        play_feed(self.s)
         self.s.set_ai_forecast(False)   # these check the simple-rule numbers
 
     def run_story(self):
@@ -134,6 +142,7 @@ class SmsTest(unittest.TestCase):
     def test_low_ward_texts_nurse_and_supervisor_once(self):
         self.assertEqual({m["recipient"] for m in self.texts()}, {"Ward B duty nurse", "Night supervisor"})
         self.assertIn("LOW STOCK: Ward B has 40", self.texts()[0]["text"])
+        play_feed(self.s)      # short under both methods from here, so no second alert
         self.s.set_ai_forecast(False)
         self.s.set_ai_forecast(True)
         self.assertEqual(len(self.texts()), 2)
@@ -238,6 +247,7 @@ class AIForecastTest(unittest.TestCase):
                 self.assertLess(scores["AI model"][case], scores[rule][case])
 
     def test_surge_ward_is_short_and_expiring_stock_is_still_rescued(self):
+        play_feed(self.s)
         b, rec = ward(self.s, "B"), self.s.snapshot()["recommendation"]
         self.assertGreater(b["shortfall"], 0)
         self.assertEqual((rec["from"], rec["to"], rec["qty"]), ("C", "B", 32))
@@ -259,6 +269,7 @@ class LedgerTest(unittest.TestCase):
 
     def setUp(self):
         self.s = Store()
+        play_feed(self.s)
 
     def ledger(self):
         return self.s.snapshot()["ledger"]
@@ -380,6 +391,54 @@ class LedgerTest(unittest.TestCase):
         """The central store should not appear in the ledger."""
         l = self.ledger()
         self.assertTrue(all(c["ward_id"] != "store" for c in l["wards"]))
+
+
+class DripFeedTest(unittest.TestCase):
+    def setUp(self):
+        self.s = Store()
+
+    def b(self):
+        b = ward(self.s, "B")
+        return b["shortfall"], b["empties_clock"], b["anomaly"]["unusual"]
+
+    def test_feed_makes_the_forecast_shortage_worse(self):
+        self.assertEqual(self.b(), (2, "6:43 AM", False))
+        play_feed(self.s)
+        self.assertEqual(self.b(), (11, "6:03 AM", True))
+        self.assertEqual(self.s.snapshot()["drip_feed"]["recent"], [6, 7, 8])
+
+    def test_events_do_not_change_shelf_stock_and_resends_are_ignored(self):
+        self.assertEqual(self.s.drip_events(1, dripfeed.batch(1)), 6)
+        self.assertEqual(self.s.drip_events(1, dripfeed.batch(1)), 0)
+        self.assertEqual(ward(self.s, "B")["stock"], 40)
+        self.assertEqual(self.s.snapshot()["drip_feed"]["recent"], [4, 5, 6])
+
+    def test_only_new_sets_count_and_hours_arrive_in_order(self):
+        events = [dict(e, new_set=n < 2) for n, e in enumerate(dripfeed.batch(1))]
+        with self.assertRaises(Conflict):
+            self.s.drip_events(2, events)
+        self.s.drip_events(1, events)
+        self.assertEqual(self.s.snapshot()["drip_feed"]["recent"], [4, 5, 2])
+
+    def test_approval_waits_for_the_feed(self):
+        self.s.start_feed()
+        with self.assertRaises(Conflict):
+            self.s.approve(self.s.snapshot()["recommendation"]["id"])
+
+    def test_not_during_a_run(self):
+        self.s.approve(self.s.snapshot()["recommendation"]["id"])
+        with self.assertRaises(Conflict):
+            self.s.start_feed()
+        with self.assertRaises(Conflict):
+            self.s.drip_events(1, dripfeed.batch(1))
+
+    def test_restart_stops_and_clears_the_feed(self):
+        run = self.s.start_feed()
+        self.s.play_feed_hour(run, 1)
+        self.s.reset()
+        self.assertFalse(self.s.play_feed_hour(run, 2))
+        self.assertEqual(self.b(), (2, "6:43 AM", False))
+        self.assertEqual(self.s.snapshot()["drip_feed"]["state"], "ready")
 
 
 if __name__ == "__main__":
